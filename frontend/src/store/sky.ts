@@ -69,10 +69,61 @@ export const useSkyStore = defineStore('sky', () => {
     selectedStar.value = closest
   }
 
+  interface HorizonMarker {
+    label: string
+    tickX1: number
+    tickY1: number
+    tickX2: number
+    tickY2: number
+    textX: number
+    textY: number
+    align: CanvasTextAlign
+    baseline: CanvasTextBaseline
+  }
+
+  function getHorizonMarkers(cx: number, cy: number, scale: number): HorizonMarker[] {
+    const hx = cx + panX.value
+    const hy = cy + panY.value
+    const r = (Math.PI / 2) * scale * 0.45
+    const tickLen = 18 * zoom.value
+    const textOffset = 12 * zoom.value
+
+    const dirs = [
+      { label: '北', az: 0 },
+      { label: '东', az: Math.PI / 2 },
+      { label: '南', az: Math.PI },
+      { label: '西', az: 3 * Math.PI / 2 }
+    ]
+
+    return dirs.map(d => {
+      const dx = Math.sin(d.az)
+      const dy = -Math.cos(d.az)
+      const x = hx + r * dx
+      const y = hy + r * dy
+      const tx1 = x + dx * tickLen * 0.3
+      const ty1 = y + dy * tickLen * 0.3
+      const tx2 = x + dx * tickLen
+      const ty2 = y + dy * tickLen
+      const texX = x + dx * (tickLen + textOffset)
+      const texY = y + dy * (tickLen + textOffset)
+      let align: CanvasTextAlign = 'center'
+      let baseline: CanvasTextBaseline = 'middle'
+      if (d.az === 0) { baseline = 'bottom' }
+      else if (d.az === Math.PI) { baseline = 'top' }
+      else if (d.az === Math.PI / 2) { align = 'left' }
+      else if (d.az === 3 * Math.PI / 2) { align = 'right' }
+      return {
+        label: d.label,
+        tickX1: tx1, tickY1: ty1, tickX2: tx2, tickY2: ty2,
+        textX: texX, textY: texY, align, baseline
+      }
+    })
+  }
+
   return {
     viewDate, zoom, panX, panY, showLabels, showConstLines, showGrid,
     selectedStar, searchQuery, latitude, localSiderealTime, filteredStars,
-    projectStar, starRadius, spectralColor, selectStar,
+    projectStar, starRadius, spectralColor, selectStar, getHorizonMarkers,
     STARS, CONSTELLATIONS
   }
 })

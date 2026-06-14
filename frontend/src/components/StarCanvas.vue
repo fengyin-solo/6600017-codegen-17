@@ -1,6 +1,8 @@
 <template>
   <canvas ref="canvasRef" class="w-full h-full bg-black cursor-crosshair"
-    @click="onClick" @wheel.prevent="onWheel" />
+    @click="onClick" @wheel.prevent="onWheel"
+    @mousedown="onMouseDown" @mousemove="onMouseMove"
+    @mouseup="onMouseUp" @mouseleave="onMouseUp" />
 </template>
 
 <script setup lang="ts">
@@ -10,6 +12,10 @@ import { useSkyStore } from '../store/sky'
 const store = useSkyStore()
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 let animId = 0
+let isDragging = false
+let lastX = 0
+let lastY = 0
+let dragMoved = false
 
 function draw() {
   const canvas = canvasRef.value
@@ -132,10 +138,33 @@ function draw() {
     }
   }
 
+  // horizon direction markers (N E S W) on the horizon circle
+  const markers = store.getHorizonMarkers(cx, cy, scale)
+  ctx.save()
+  ctx.strokeStyle = '#ffd27f'
+  ctx.lineWidth = 2.5
+  ctx.shadowColor = 'rgba(0,0,0,0.8)'
+  ctx.shadowBlur = 6
+  for (const m of markers) {
+    ctx.beginPath()
+    ctx.moveTo(m.tickX1, m.tickY1)
+    ctx.lineTo(m.tickX2, m.tickY2)
+    ctx.stroke()
+  }
+  ctx.font = `bold ${16 * store.zoom}px system-ui`
+  ctx.fillStyle = '#ffd27f'
+  for (const m of markers) {
+    ctx.textAlign = m.align
+    ctx.textBaseline = m.baseline
+    ctx.fillText(m.label, m.textX, m.textY)
+  }
+  ctx.restore()
+
   animId = requestAnimationFrame(draw)
 }
 
 function onClick(e: MouseEvent) {
+  if (dragMoved) { dragMoved = false; return }
   const canvas = canvasRef.value!
   const rect = canvas.getBoundingClientRect()
   const x = (e.clientX - rect.left) * 2
@@ -143,6 +172,32 @@ function onClick(e: MouseEvent) {
   const cx = canvas.width / 2, cy = canvas.height / 2
   const scale = Math.min(canvas.width, canvas.height) * store.zoom
   store.selectStar(x, y, cx, cy, scale)
+}
+
+function onMouseDown(e: MouseEvent) {
+  isDragging = true
+  dragMoved = false
+  lastX = e.clientX
+  lastY = e.clientY
+  const canvas = canvasRef.value
+  if (canvas) canvas.style.cursor = 'grabbing'
+}
+
+function onMouseMove(e: MouseEvent) {
+  if (!isDragging) return
+  const dx = (e.clientX - lastX) * 2
+  const dy = (e.clientY - lastY) * 2
+  if (Math.abs(dx) + Math.abs(dy) > 4) dragMoved = true
+  store.panX += dx
+  store.panY += dy
+  lastX = e.clientX
+  lastY = e.clientY
+}
+
+function onMouseUp() {
+  isDragging = false
+  const canvas = canvasRef.value
+  if (canvas) canvas.style.cursor = 'crosshair'
 }
 
 function onWheel(e: WheelEvent) {
